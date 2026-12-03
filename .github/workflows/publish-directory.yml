@@ -1,0 +1,55 @@
+name: Publish alumni directory to GitHub Pages
+
+# Publishing is deliberately manual. A source-code push does not make the site live.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: directory-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: "10.26.1"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Require the secure API origin
+        env:
+          API_ORIGIN: ${{ vars.DIRECTORY_API_ORIGIN }}
+        run: |
+          node -e 'const u = new URL(process.env.API_ORIGIN); if(u.protocol !== "https:" || u.pathname !== "/" || u.search || u.hash || u.username || u.password) throw new Error("Set DIRECTORY_API_ORIGIN to the published HTTPS origin, without /api or any path.");'
+      - name: Build static directory
+        run: pnpm --filter @workspace/cohort-37-directory run build:static
+        env:
+          NODE_ENV: production
+          PORT: "4173"
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_DIRECTORY_API_ORIGIN: ${{ vars.DIRECTORY_API_ORIGIN }}
+      - name: Support direct links to directory forms
+        run: cp artifacts/cohort-37-directory/dist/public/index.html artifacts/cohort-37-directory/dist/public/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: artifacts/cohort-37-directory/dist/public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: pages
+        uses: actions/deploy-pages@v4

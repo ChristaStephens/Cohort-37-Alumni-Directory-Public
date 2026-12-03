@@ -1,0 +1,142 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+paths:
+  /alumni:
+    get:
+      operationId: listAlumni
+      summary: Public alumni directory
+      responses:
+        "200":
+          description: Directory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Directory"
+    post:
+      operationId: joinDirectory
+      summary: Add an alumni profile to Airtable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlumniInput"
+      responses:
+        "201":
+          description: Profile submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+  /alumni/refresh:
+    post:
+      operationId: refreshDirectory
+      summary: Refresh the directory cache
+      responses:
+        "200":
+          description: Refreshed directory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Directory"
+  /alumni/{id}/requests:
+    post:
+      operationId: requestProfileUpdate
+      summary: Submit a profile update for manual review in Airtable
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, pattern: "^rec[A-Za-z0-9]+$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlumniInput"
+      responses:
+        "201":
+          description: Update request submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Submission"
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+components:
+  schemas:
+    AlumniInput:
+      type: object
+      required: [name, businessName, description, email, city, needs, support, consent]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        businessName: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, minLength: 1, maxLength: 3000 }
+        email: { type: string, format: email, maxLength: 254 }
+        phone: { type: string, maxLength: 50 }
+        city: { type: string, minLength: 1, maxLength: 160 }
+        needs:
+          type: array
+          maxItems: 9
+          items: { type: string, maxLength: 80 }
+        support: { type: string, maxLength: 3000 }
+        photoUrl: { type: string, maxLength: 2000 }
+        consent: { type: boolean }
+        website: { type: string, maxLength: 0, description: "Honeypot, leave empty" }
+    Alumni:
+      type: object
+      required: [id, name, businessName, description, email, phone, city, needs, support, photoUrl]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        businessName: { type: string }
+        description: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        city: { type: string }
+        needs: { type: array, items: { type: string } }
+        support: { type: string }
+        photoUrl: { type: string }
+    Directory:
+      type: object
+      required: [alumni, updatedAt, cacheTtlSeconds, supportOptions]
+      properties:
+        alumni: { type: array, items: { $ref: "#/components/schemas/Alumni" } }
+        updatedAt: { type: string }
+        cacheTtlSeconds: { type: integer }
+        supportOptions: { type: array, items: { type: string } }
+    Submission:
+      type: object
+      required: [id, message]
+      properties:
+        id: { type: string }
+        message: { type: string }
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
