@@ -1,11 +1,12 @@
-import { Router, type IRouter, type Request, type Response } from "express";
+import express, { Router, type IRouter, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import {
   JoinDirectoryBody, JoinDirectoryResponse, ListAlumniResponse,
   RefreshDirectoryResponse, RequestProfileUpdateBody,
   RequestProfileUpdateParams, RequestProfileUpdateResponse,
 } from "@workspace/api-zod";
-import { getDirectory, safePhotoUrl, submitProfile, SUPPORT_OPTIONS, UPDATE_PREFIX } from "../lib/alumni";
+import { getDirectory, safePhotoUrl, submitProfile, SUPPORT_OPTIONS, UPDATE_PREFIX, PENDING_PHOTO_PREFIX } from "../lib/alumni";
+import { PhotoError } from "../lib/photo-attachment";
 
 const router: IRouter = Router();
 const writeLimit = rateLimit({
@@ -46,9 +47,11 @@ async function handleSubmission(req: Request, res: Response, isUpdate: boolean):
   if (!input.consent || !input.name.trim() || !input.businessName.trim() ||
       !input.description.trim() || !input.city.trim() ||
       input.name.trim().startsWith(UPDATE_PREFIX) ||
+      input.name.trim().startsWith(PENDING_PHOTO_PREFIX) ||
       input.needs.some(n => !SUPPORT_OPTIONS.includes(n)) ||
+      (input.photo && input.removePhoto) ||
       (input.photoUrl && !safePhotoUrl(input.photoUrl))) {
-    res.status(400).json({ error: "Public listing consent, valid profile details, and a public HTTPS photo URL (if provided) are required." });
+    res.status(400).json({ error: "Public listing consent and valid profile details are required. Choose either a new photo or photo removal." });
     return;
   }
   let targetId: string | undefined;
@@ -78,11 +81,16 @@ async function handleSubmission(req: Request, res: Response, isUpdate: boolean):
         : "Your profile was saved to Airtable and added to the public directory.",
     };
     res.status(201).json((isUpdate ? RequestProfileUpdateResponse : JoinDirectoryResponse).parse(payload));
-  } catch {
+  } catch (error) {
+    if (error instanceof PhotoError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
     req.log.error("Unable to submit alumni information to Airtable");
     res.status(502).json({ error: "Airtable did not confirm your submission. Please check the directory before retrying to avoid duplicates." });
   }
 }
-router.post("/alumni", writeLimit, (req, res) => handleSubmission(req, res, false));
-router.post("/alumni/:id/requests", writeLimit, (req, res) => handleSubmission(req, res, true));
+const submissionJson = express.json({ limit: "8mb" });
+router.post("/alumni", writeLimit, submissionJson, (req, res) => handleSubmission(req, res, false));
+router.post("/alumni/:id/requests", writeLimit, submissionJson, (req, res) => handleSubmission(req, res, true));
 export default router;

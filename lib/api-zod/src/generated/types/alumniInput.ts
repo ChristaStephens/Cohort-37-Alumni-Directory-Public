@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PhotoAttachment } from './photoAttachment';
 
 export interface AlumniInput {
   /**
@@ -40,6 +41,8 @@ export interface AlumniInput {
   support: string;
   /** @maxLength 2000 */
   photoUrl?: string;
+  photo?: PhotoAttachment;
+  removePhoto?: boolean;
   consent: boolean;
   /**
      * Honeypot, leave empty

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -7,6 +7,7 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ProfilePhotoField } from "@/components/profile-photo-field";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Your name is required").max(160),
@@ -17,11 +18,13 @@ const schema = z.object({
   city: z.string().trim().min(1, "City is required").max(160),
   needs: z.array(z.string().max(80)).max(9, "Choose up to 9"),
   support: z.string().trim().max(3000),
-  photoUrl: z
-    .string()
-    .trim()
-    .max(2000)
-    .refine((v) => v === "" || /^https:\/\/\S+$/i.test(v), "Use a public https:// image link, or leave blank"),
+  photoUrl: z.string(),
+  photo: z.object({
+    filename: z.string().min(1).max(200),
+    contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+    data: z.string().min(4).max(6990508),
+  }).optional(),
+  removePhoto: z.boolean(),
   consent: z.boolean().refine((v) => v, "Consent is required to list contact details publicly"),
   website: z.string().max(0),
 });
@@ -29,14 +32,14 @@ export type ProfileValues = z.infer<typeof schema>;
 
 export const emptyProfile: ProfileValues = {
   name: "", businessName: "", description: "", email: "", phone: "", city: "",
-  needs: [], support: "", photoUrl: "", consent: false, website: "",
+  needs: [], support: "", photoUrl: "", removePhoto: false, consent: false, website: "",
 };
 
 export function toInput(v: ProfileValues): AlumniInput {
   return {
     name: v.name, businessName: v.businessName, description: v.description, email: v.email,
     phone: v.phone || undefined, city: v.city, needs: v.needs, support: v.support,
-    photoUrl: v.photoUrl || undefined, consent: v.consent, website: v.website,
+    photo: v.photo, removePhoto: v.removePhoto, consent: v.consent, website: v.website,
   };
 }
 
@@ -63,8 +66,9 @@ export function ProfileForm({
   onSubmit: (v: ProfileValues) => void;
 }) {
   const form = useForm<ProfileValues>({ resolver: zodResolver(schema), defaultValues });
+  const [photoPending, setPhotoPending] = useState(false);
   const options = Array.from(new Set([...supportOptions, ...defaultValues.needs]));
-  const field = (name: "name" | "businessName" | "email" | "phone" | "city" | "photoUrl", label: string, opts: { type?: string; req?: boolean; desc?: string; ph?: string } = {}) => (
+  const field = (name: "name" | "businessName" | "email" | "phone" | "city", label: string, opts: { type?: string; req?: boolean; desc?: string; ph?: string } = {}) => (
     <FormField control={form.control} name={name} render={({ field: f }) => (
       <FormItem>
         <FormLabel>{label}{opts.req && <span className="text-destructive"> *</span>}</FormLabel>
@@ -77,12 +81,16 @@ export function ProfileForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6" noValidate>
+      <form onSubmit={form.handleSubmit(v => { if (!photoPending && !pending) onSubmit(v); })} className="space-y-6" noValidate>
         <Group n="01" title="You and your business">
           {field("name", "Your name", { req: true })}
           {field("businessName", "Business name", { req: true })}
           {field("city", "City", { req: true })}
-          {field("photoUrl", "Photo URL", { type: "url", ph: "https://", desc: "Optional. A public https image link, such as a headshot or logo." })}
+          <ProfilePhotoField photoUrl={form.watch("photoUrl")} onBusy={setPhotoPending} disabled={pending} onPhoto={photo => {
+            form.setValue("photoUrl", photo.photoUrl);
+            form.setValue("photo", photo.photo);
+            form.setValue("removePhoto", photo.removePhoto);
+          }} />
           <FormField control={form.control} name="description" render={({ field: f }) => (
             <FormItem className="sm:col-span-2">
               <FormLabel>What your business does<span className="text-destructive"> *</span></FormLabel>
@@ -142,7 +150,7 @@ export function ProfileForm({
               <FormControl><Checkbox checked={f.value} onCheckedChange={(c) => f.onChange(c === true)} data-testid="checkbox-consent" className="mt-0.5" /></FormControl>
               <div className="space-y-1">
                 <FormLabel className="text-sm font-semibold leading-snug text-[#0B2545]">
-                  I consent to my name, business, city, email, phone and support details being shown publicly on this directory.
+                  I consent to my name, business, city, email, phone, photo and support details being shown publicly on this directory.
                 </FormLabel>
                 <FormDescription>Anyone visiting the site will be able to see and use these contact details.</FormDescription>
                 <FormMessage />
@@ -151,7 +159,7 @@ export function ProfileForm({
           </FormItem>
         )} />
 
-        <button type="submit" disabled={pending} data-testid="button-submit"
+        <button type="submit" disabled={pending || photoPending} data-testid="button-submit"
           className="w-full rounded-xl bg-[#0B2545] py-3.5 text-base font-semibold text-white transition hover:bg-[#163a66] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
           {pending ? "Sending..." : submitLabel}
         </button>

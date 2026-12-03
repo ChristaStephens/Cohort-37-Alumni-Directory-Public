@@ -15,6 +15,8 @@ An alumni-led directory, not an official Goldman Sachs website.
 - The browser cache lasts one hour, matching Avalon. The API also caches for
   one hour. Manual refresh bypasses the browser cache and refreshes the API;
   a 30-second shared cooldown protects Airtable's quota.
+- Photos are selected from the device with a preview. No sign-in is required.
+  JPG, PNG and WebP files up to 5 MB and 20 megapixels are accepted.
 - No fabricated alumni or example profiles are seeded.
 
 ## Secure architecture
@@ -26,6 +28,19 @@ code or keep an Airtable credential secret.
 The API uses Replit's Airtable connection; no Airtable credentials are included
 in the static files or GitHub repository. Do not copy Avalon's `VITE_AIRTABLE_PAT`
 pattern: Vite exposes `VITE_*` values to every visitor.
+
+Photo attachments use Airtable's native upload endpoint at
+`content.airtable.com`, which is separate from the existing connector's
+`api.airtable.com` host. Set `AIRTABLE_ATTACHMENT_TOKEN` as a server-only Replit
+secret: an Airtable personal access token with `data.records:write` permission
+for the existing Goldman Sachs Cohort 37 base. Do not add it to GitHub Actions
+or any `VITE_*` variable. This is a one-time organizer setup, not an alumni login.
+Text-only submissions continue to use the connected integration.
+
+Image bytes are validated and re-encoded in server memory, then uploaded directly
+to Airtable's Profile Picture attachment field. They are not stored in a database
+or a separate storage bucket. A profile with a photo stays hidden until Airtable
+confirms the attachment; a failed upload does not overwrite an existing profile.
 
 The static frontend connects to the published API origin using the non-secret
 `VITE_DIRECTORY_API_ORIGIN` build setting. Without it the app uses same-origin
@@ -43,7 +58,8 @@ directory regardless of other field values.
    field. Review the proposed values.
 3. Copy approved values into the **original** record. The support field on the
    request contains review metadata; copy only the proposed support text.
-   An absent photo in a request represents a requested blank photo.
+   Follow the request's `Photo:` instruction: KEEP leaves the existing photo
+   unchanged; REPLACE uses the attached photo; REMOVE clears the existing photo.
 4. Delete the request after review (or retain it with its request prefix).
    Never remove the prefix to approve it; that would publish a duplicate.
 5. Use Refresh Now on the directory, allowing up to 30 seconds for the shared

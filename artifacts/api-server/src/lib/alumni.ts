@@ -1,9 +1,11 @@
 import { ReplitConnectors } from "@replit/connectors-sdk";
 import { JoinDirectoryBody, ListAlumniResponse } from "@workspace/api-zod";
+import { preparePhoto, requireAttachmentToken, uploadPhotoAttachment } from "./photo-attachment";
 
 export const BASE_ID = "appkmzBq0nfQsCuLy";
 export const TABLE_ID = "tblW7Fb9s1tAyerVL";
 export const UPDATE_PREFIX = "[UPDATE REQUEST:";
+export const PENDING_PHOTO_PREFIX = "[PENDING PHOTO:";
 export const SUPPORT_OPTIONS = [
   "Access to capital", "Financial management", "Marketing and sales",
   "Hiring and talent", "Operations and systems", "Contracts and procurment",
@@ -73,7 +75,7 @@ export async function getDirectory(force = false): Promise<Directory> {
     } while (offset);
     const alumni = records
       .filter(r => typeof r.fields.Name === "string" && r.fields.Name.trim() &&
-        !r.fields.Name.startsWith(UPDATE_PREFIX))
+        !r.fields.Name.startsWith(UPDATE_PREFIX) && !r.fields.Name.startsWith(PENDING_PHOTO_PREFIX))
       .map(parseRecord)
       .sort((a, b) => a.name.localeCompare(b.name));
     cached = ListAlumniResponse.parse({
@@ -87,8 +89,12 @@ export async function getDirectory(force = false): Promise<Directory> {
 }
 
 export async function submitProfile(input: Input, targetId?: string): Promise<string> {
+  // Validate everything and check configuration before writing a record.
+  const photo = input.photo ? await preparePhoto(input.photo) : undefined;
+  const token = photo ? requireAttachmentToken() : undefined;
+  const publicName = targetId ? `${UPDATE_PREFIX}${targetId}] ${input.name.trim()}` : input.name.trim();
   const fields: Record<string, unknown> = {
-    "Name": targetId ? `${UPDATE_PREFIX}${targetId}] ${input.name.trim()}` : input.name.trim(),
+    "Name": photo ? `${PENDING_PHOTO_PREFIX}] ${input.name.trim()}` : publicName,
     "Business Name": input.businessName.trim(),
     "What does your business do?": input.description.trim(),
     "Email": input.email.trim(),
@@ -96,10 +102,9 @@ export async function submitProfile(input: Input, targetId?: string): Promise<st
     "City": input.city.trim(),
     "How can we help?": [...new Set(input.needs)],
     "How would you like to support Cohort 37?": targetId
-      ? `UPDATE REQUEST for ${targetId}\nSubmitted ${new Date().toISOString()}\nRequested support text:\n${input.support.trim()}`
+      ? `UPDATE REQUEST for ${targetId}\nSubmitted ${new Date().toISOString()}\nPhoto: ${input.removePhoto ? "REMOVE existing photo" : photo ? "REPLACE with attached photo" : "KEEP existing photo"}\nRequested support text:\n${input.support.trim()}`
       : input.support.trim(),
   };
-  if (input.photoUrl) fields["Profile Picture"] = [{ url: safePhotoUrl(input.photoUrl) }];
   const data = await airtable("", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -107,6 +112,20 @@ export async function submitProfile(input: Input, targetId?: string): Promise<st
   });
   const id = data.records?.[0]?.id;
   if (typeof id !== "string") throw new Error("Airtable did not confirm the submission");
+  if (photo && token) {
+    try {
+      await uploadPhotoAttachment(BASE_ID, id, photo, token);
+      await airtable("", {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ records: [{ id, fields: { Name: publicName } }] }),
+      });
+    } catch (error) {
+      // Only this newly created, hidden staging record can be removed. Never
+      // delete or overwrite the existing alumni record when an update fails.
+      try { await airtable(`?records[]=${encodeURIComponent(id)}`, { method: "DELETE" }); } catch { /* remains hidden */ }
+      throw error;
+    }
+  }
   if (!targetId) { cached = undefined; lastFetch = 0; }
   return id;
 }

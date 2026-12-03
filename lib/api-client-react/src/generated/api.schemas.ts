@@ -5,6 +5,30 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type PhotoAttachmentContentType = typeof PhotoAttachmentContentType[keyof typeof PhotoAttachmentContentType];
+
+
+export const PhotoAttachmentContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface PhotoAttachment {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  filename: string;
+  contentType: PhotoAttachmentContentType;
+  /**
+     * Base64 image bytes, not a URL or data URI
+     * @minLength 4
+     * @maxLength 6990508
+     */
+  data: string;
+}
+
 export interface AlumniInput {
   /**
      * @minLength 1
@@ -39,6 +63,8 @@ export interface AlumniInput {
   support: string;
   /** @maxLength 2000 */
   photoUrl?: string;
+  photo?: PhotoAttachment;
+  removePhoto?: boolean;
   consent: boolean;
   /**
      * Honeypot, leave empty

@@ -10,4 +10,6 @@ export * from './alumni';
 export * from './alumniInput';
 export * from './directory';
 export * from './healthStatus';
+export * from './photoAttachment';
+export * from './photoAttachmentContentType';
 export * from './submission';

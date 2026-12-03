@@ -50,6 +50,8 @@ Use the Goldman Sachs 10KSB theme and Avalon-inspired directory interactions. Do
 - Do not publish update-request records as new profiles. Follow the review process in `DIRECTORY-SETUP.md`.
 - The static build needs `VITE_DIRECTORY_API_ORIGIN` pointing at the actual published HTTPS API origin.
 - GitHub publication is manual; pushing source must not launch a public site.
+- No sign-in is required for browsing, text submissions, or photo uploads.
+- Photo attachments use Airtable's native content upload API; `AIRTABLE_ATTACHMENT_TOKEN` is a server-only secret, never a frontend variable.
 
 ## Pointers
 

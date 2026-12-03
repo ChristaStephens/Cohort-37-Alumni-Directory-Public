@@ -86,6 +86,13 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    PhotoAttachment:
+      type: object
+      required: [filename, contentType, data]
+      properties:
+        filename: { type: string, minLength: 1, maxLength: 200 }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        data: { type: string, minLength: 4, maxLength: 6990508, description: "Base64 image bytes, not a URL or data URI" }
     AlumniInput:
       type: object
       required: [name, businessName, description, email, city, needs, support, consent]
@@ -102,6 +109,8 @@ components:
           items: { type: string, maxLength: 80 }
         support: { type: string, maxLength: 3000 }
         photoUrl: { type: string, maxLength: 2000 }
+        photo: { $ref: "#/components/schemas/PhotoAttachment" }
+        removePhoto: { type: boolean }
         consent: { type: boolean }
         website: { type: string, maxLength: 0, description: "Honeypot, leave empty" }
     Alumni:

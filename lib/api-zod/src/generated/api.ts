@@ -53,6 +53,11 @@ export const joinDirectoryBodySupportMax = 3000;
 
 export const joinDirectoryBodyPhotoUrlMax = 2000;
 
+export const joinDirectoryBodyPhotoFilenameMax = 200;
+
+export const joinDirectoryBodyPhotoDataMin = 4;
+export const joinDirectoryBodyPhotoDataMax = 6990508;
+
 export const joinDirectoryBodyWebsiteMax = 0;
 
 
@@ -67,6 +72,12 @@ export const JoinDirectoryBody = zod.object({
   "needs": zod.array(zod.string().max(joinDirectoryBodyNeedsItemMax)).max(joinDirectoryBodyNeedsMax),
   "support": zod.string().max(joinDirectoryBodySupportMax),
   "photoUrl": zod.string().max(joinDirectoryBodyPhotoUrlMax).optional(),
+  "photo": zod.object({
+  "filename": zod.string().min(1).max(joinDirectoryBodyPhotoFilenameMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
+  "data": zod.string().min(joinDirectoryBodyPhotoDataMin).max(joinDirectoryBodyPhotoDataMax).describe('Base64 image bytes, not a URL or data URI')
+}).optional(),
+  "removePhoto": zod.boolean().optional(),
   "consent": zod.boolean(),
   "website": zod.string().max(joinDirectoryBodyWebsiteMax).optional().describe('Honeypot, leave empty')
 })
@@ -129,6 +140,11 @@ export const requestProfileUpdateBodySupportMax = 3000;
 
 export const requestProfileUpdateBodyPhotoUrlMax = 2000;
 
+export const requestProfileUpdateBodyPhotoFilenameMax = 200;
+
+export const requestProfileUpdateBodyPhotoDataMin = 4;
+export const requestProfileUpdateBodyPhotoDataMax = 6990508;
+
 export const requestProfileUpdateBodyWebsiteMax = 0;
 
 
@@ -143,6 +159,12 @@ export const RequestProfileUpdateBody = zod.object({
   "needs": zod.array(zod.string().max(requestProfileUpdateBodyNeedsItemMax)).max(requestProfileUpdateBodyNeedsMax),
   "support": zod.string().max(requestProfileUpdateBodySupportMax),
   "photoUrl": zod.string().max(requestProfileUpdateBodyPhotoUrlMax).optional(),
+  "photo": zod.object({
+  "filename": zod.string().min(1).max(requestProfileUpdateBodyPhotoFilenameMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
+  "data": zod.string().min(requestProfileUpdateBodyPhotoDataMin).max(requestProfileUpdateBodyPhotoDataMax).describe('Base64 image bytes, not a URL or data URI')
+}).optional(),
+  "removePhoto": zod.boolean().optional(),
   "consent": zod.boolean(),
   "website": zod.string().max(requestProfileUpdateBodyWebsiteMax).optional().describe('Honeypot, leave empty')
 })

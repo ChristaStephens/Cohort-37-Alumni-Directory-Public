@@ -90,7 +90,7 @@ export default function EditPage() {
   const defaults: ProfileValues = {
     name: person.name, businessName: person.businessName, description: person.description, email: person.email,
     phone: person.phone, city: person.city, needs: person.needs.slice(0, 9), support: person.support,
-    photoUrl: person.photoUrl.startsWith("https://") ? person.photoUrl : "", consent: false, website: "",
+    photoUrl: person.photoUrl.startsWith("https://") ? person.photoUrl : "", removePhoto: false, consent: false, website: "",
   };
 
   return (
